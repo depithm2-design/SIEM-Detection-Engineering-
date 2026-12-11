@@ -1,0 +1,46 @@
+<group name="local,windows,sysmon,"> 
+ 
+  <!-- UC1: Brute force (threshold) --> 
+  <rule id="100100" level="10" frequency="6" timeframe="120"> 
+    <if_matched_sid>60122</if_matched_sid> 
+    <same_field>win.eventdata.targetUserName</same_field> 
+    <description>Brute force: 5 failed logons for the same account within 2 minutes</description> 
+    <mitre><id>T1110</id></mitre> 
+  </rule> 
+ 
+  <!-- UC2: Suspicious login (sequence: failures then success) --> 
+  <rule id="100101" level="12" timeframe="300"> 
+    <if_sid>60106</if_sid> 
+    <if_matched_sid>100100</if_matched_sid> 
+    <same_field>win.eventdata.targetUserName</same_field> 
+    <description>Suspicious login: successful logon after a brute-force alert for the same account</description> 
+    <mitre><id>T1078</id></mitre> 
+  </rule> 
+ 
+  <!-- UC3: Persistence via scheduled task --> 
+  <rule id="100102" level="10"> 
+    <if_group>sysmon_event1</if_group> 
+    <field name="win.eventdata.image" type="pcre2">(?i)schtasks[.]exe$</field> 
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)/create</field> 
+    <description>Persistence: scheduled task created via schtasks</description> 
+    <mitre><id>T1053.005</id></mitre> 
+  </rule> 
+ 
+  <!-- UC4: Lateral movement via remote shares or PsExec --> 
+  <rule id="100103" level="10"> 
+    <if_group>sysmon_event1</if_group> 
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(net1?[ ]+use[ ]|psexec)</field> 
+    <description>Lateral movement: remote share mapping or PsExec execution</description> 
+    <mitre><id>T1021.002</id></mitre> 
+  </rule> 
+ 
+  <!-- UC5: Data exfiltration via curl or PowerShell upload --> 
+  <rule id="100104" level="12"> 
+    <if_group>sysmon_event1</if_group> 
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(curl(?:[.]exe)?[ ].*(--upload-file|--data|-d[ ]|-T[ 
+])|invoke-webrequest.*-method[ ]+post)</field> 
+    <description>Exfiltration: data upload via curl or Invoke-WebRequest</description> 
+    <mitre><id>T1048</id></mitre> 
+  </rule> 
+ 
+</group> 
